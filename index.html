@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-900">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Weather Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'gray-850': '#1f2937', // A slightly lighter dark
+                        'gray-950': '#0d1117', // A very dark bg
+                    }
+                },
+            },
+        };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        #status-log::-webkit-scrollbar { width: 4px; }
+        #status-log::-webkit-scrollbar-track { background: #111827; }
+        #status-log::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px;}
+        .chart-container {
+            height: 450px;
+            background-color: #1f2937; /* bg-gray-850 */
+            border-radius: 0.5rem; /* rounded-lg */
+            padding: 1rem; /* p-4 */
+        }
+    </style>
+</head>
+<body class="h-full text-gray-300">
+    <div class="min-h-full">
+        <header class="bg-gray-850 shadow-lg">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div class="flex h-16 items-center justify-between">
+                    <div class="flex items-center">
+                        <svg class="h-8 w-8 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-6.364-.386 1.591-1.591M3 12H.75m.386-6.364 1.591 1.591M9.06 8.94l.012-.004L12 3.69l2.928 5.246.012.004a4.5 4.5 0 1 1-5.88 0Z" />
+                        </svg>
+                        <h1 class="text-xl font-bold ml-3 text-white">IoT Weather & Anomaly Dashboard</h1>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="py-10">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                
+                <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    <div class="bg-gray-800 rounded-lg shadow-lg p-5">
+                        <div class="flex items-center">
+                            <svg class="h-6 w-6 text-cyan-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 0 1 7.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 0 1 1.06 0Z" /></svg>
+                            <h2 class="ml-2 text-lg font-semibold text-white">Live Sensor Reading</h2>
+                        </div>
+                        <div class="mt-4 flex items-baseline justify-around">
+                            <div>
+                                <span id="live-temp" class="text-5xl font-bold text-white">--.-</span>
+                                <span class="text-2xl text-gray-400">°C</span>
+                            </div>
+                            <div>
+                                <span id="live-hum" class="text-5xl font-bold text-white">--.-</span>
+                                <span class="text-2xl text-gray-400">%</span>
+                            </div>
+                        </div>
+                        <p id="live-time" class="text-xs text-gray-500 text-center mt-4">Last seen: Never</p>
+                    </div>
+
+                    <div class="bg-gray-800 rounded-lg shadow-lg p-5">
+                        <div class="flex items-center">
+                            <svg class="h-6 w-6 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.758A3.75 3.75 0 0 0 12 3c-2.068 0-3.94.836-5.304 2.182-1.363 1.346-2.182 3.234-2.182 5.304Z" /></svg>
+                            <h2 class="ml-2 text-lg font-semibold text-white">Last Generated Forecast</h2>
+                        </div>
+                        <div class="mt-4 flex items-baseline justify-around">
+                            <div>
+                                <span id="forecast-temp" class="text-5xl font-bold text-white">--.-</span>
+                                <span class="text-2xl text-gray-400">°C</span>
+                            </div>
+                            <div>
+                                <span id="forecast-hum" class="text-5xl font-bold text-white">--.-</span>
+                                <span class="text-2xl text-gray-400">%</span>
+                            </div>
+                        </div>
+                        <p id="forecast-time" class="text-xs text-gray-500 text-center mt-4">Generated: Never</p>
+                    </div>
+
+                    <div id="anomaly-card" class="bg-green-800 rounded-lg shadow-lg p-5 transition-all duration-300">
+                        <div class="flex items-center">
+                            <svg id="anomaly-icon-normal" class="h-6 w-6 text-green-300" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                            <svg id="anomaly-icon-alert" class="h-6 w-6 text-red-300 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.008v.008H12v-.008Z" /></svg>
+                            <h2 class="ml-2 text-lg font-semibold text-white">Anomaly Status</h2>
+                        </div>
+                        <div class="mt-4 text-center">
+                            <span id="anomaly-status" class="text-5xl font-bold text-white">NORMAL</span>
+                            <p id="anomaly-detail" class="text-sm text-green-200 mt-2">System is running automatically.</p>
+                        </div>
+                        <p id="anomaly-time" class="text-xs text-gray-300 text-center mt-4">Last checked: Never</p>
+                    </div>
+                </div>
+
+                <div class="bg-gray-800 rounded-lg shadow-lg p-6 mt-8">
+                    <div class="flex flex-col sm:flex-row justify-between sm:items-center mb-4">
+                        <h2 id="chart-title" class="text-lg font-semibold text-white">Live Data Explorer</h2>
+                        <div id="chart-buttons" class="flex space-x-2 mt-4 sm:mt-0">
+                            <button onclick="updateChart(this, '-1h')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 px-4 rounded-lg text-sm">Past 1h</button>
+                            <button onclick="updateChart(this, '-6h')" class="bg-gray-850 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg text-sm">Past 6h</button>
+                            <button onclick="updateChart(this, '-24h')" class="bg-gray-850 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg text-sm">Past 24h</button>
+                            <button onclick="updateChart(this, '-7d')" class="bg-gray-850 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg text-sm">Past 7d</Mbutton>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="dataExplorerChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-8">
+                    <div class="bg-gray-800 rounded-lg shadow-lg p-6">
+                        <h2 class="text-lg font-semibold text-white mb-4">Model Controls</h2>
+                        <div class="space-y-4">
+                            <button onclick="runTraining('train')" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3 px-4 rounded-lg shadow-md transition-all duration-150 flex items-center justify-center">
+                                <svg class="h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z" /></svg>
+                                Train Forecast Model
+                            </button>
+                            <button onclick="runTraining('train_anomaly')" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3 px-4 rounded-lg shadow-md transition-all duration-150 flex items-center justify-center">
+                                <svg class="h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672L13.684 16.6m0 0-2.51 2.225.569-9.47 5.227 7.917-3.286-.672ZM12 2.25V4.5m5.834.166-1.591 1.591M20.25 12h-2.25m-.166 5.834-1.591-1.591M4.5 12H2.25m.166-5.834L3.909 7.74" /></svg>
+                                Train Anomaly Model
+                            </button>
+                            <button onclick="generateForecast(this)" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-medium py-3 px-4 rounded-lg shadow-md transition-all duration-150 flex items-center justify-center">
+                                <svg class="h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" /></svg>
+                                Generate Forecast
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-800 rounded-lg shadow-lg p-6">
+                        <h2 class="text-lg font-semibold text-white mb-4">Status Log</h2>
+                        <div class="bg-gray-950 rounded-lg p-3 h-48 overflow-y-auto">
+                            <textarea id="status-log" class="bg-gray-950 text-gray-400 text-xs w-full h-full border-0 focus:ring-0 resize-none p-0" readonly>Ready. Click a button to start...</textarea>
+                        </div>
+                    </div>
+
+                    <!-- <div class="bg-gray-800 rounded-lg shadow-lg p-6">
+                        <h2 class="text-lg font-semibold text-white mb-4">Email Alert System</h2>
+                        <p class="text-sm text-gray-400 mb-3">Subscribe to get email alerts when an anomaly is detected.</p>
+                        <div class="flex space-x-2">
+                            <input type="email" id="email-input" placeholder="your-email@example.com" class="flex-1 bg-gray-900 border border-gray-700 text-white text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5">
+                            <button onclick="subscribeEmail()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 px-4 rounded-lg shadow-md transition-all duration-150">
+                                Subscribe
+                            </button>
+                        </div>
+                        <p id="subscribe-status" class="text-xs text-gray-500 mt-3"></p>
+                    </div> -->
+                </div>
+
+                <!-- <div class="bg-gray-800 rounded-lg shadow-lg p-6 mt-8">
+                    <h2 class="text-lg font-semibold text-white mb-4">Static Validation Plots</h2>
+                    <div class="flex space-x-4 mb-4">
+                        <button onclick="loadPlot('plot/history')" class="flex-1 bg-gray-850 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition-all duration-150">
+                            Show Historical Data
+                        </button>
+                        <button onclick="loadPlot('validate')" class="flex-1 bg-gray-850 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition-all duration-150">
+                            Show Online Validation
+                        </button>
+                    </div>
+                    <div class="bg-gray-850 rounded-lg plot-container flex items-center justify-center">
+                        <img id="plot-image" src="" alt="Validation Plot" class="hidden rounded-lg max-h-full">
+                        <p id="plot-placeholder" class="text-gray-500">Click a button to load a validation plot</p>
+                    </div>
+                </div> -->
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // The server URL (assumes app.py is on the same machine)
+        const API_URL = "http://127.0.0.1:8080";
+
+        // Selectors
+        const statusLog = document.getElementById('status-log');
+        const plotImage = document.getElementById('plot-image');
+        const plotPlaceholder = document.getElementById('plot-placeholder');
+        const chartTitle = document.getElementById('chart-title');
+
+        // Anomaly card elements
+        const anomalyCard = document.getElementById('anomaly-card');
+        const anomalyIconNormal = document.getElementById('anomaly-icon-normal');
+        const anomalyIconAlert = document.getElementById('anomaly-icon-alert');
+        const anomalyStatus = document.getElementById('anomaly-status');
+        const anomalyDetail = document.getElementById('anomaly-detail');
+        const anomalyTime = document.getElementById('anomaly-time');
+
+        let dataChart = null; // Global variable for the chart instance
+
+        // Track last anomaly state so we don't spam notifications
+        let lastAnomalyState = false;
+        let lastNotifiedAt = 0;
+        // cooldown (ms) between notifications for repeated anomalies
+        const NOTIFY_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes
+
+        /**
+         * Adds a message to the status log area
+         */
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            statusLog.value = `[${timestamp}] ${message}\n` + statusLog.value;
+        }
+
+        /**
+         * Generic function to call training/action endpoints
+         */
+        async function runTraining(endpoint) {
+            log(`Starting: ${endpoint}...`);
+            let method = 'POST';
+            let url = `${API_URL}/${endpoint}`;
+
+            try {
+                const response = await fetch(url, { method: method });
+                const data = await response.json();
+
+                if (response.ok) {
+                    log(`Success: ${endpoint} finished.`, 'success');
+                    log(JSON.stringify(data, null, 2));
+                } else {
+                    log(`Error: ${data.message || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                log(`Failed to fetch: ${error.message}`, 'error');
+            }
+        }
+        
+        /**
+         * NEW: Handles the "Generate Forecast" button
+         */
+        async function generateForecast(button) {
+            log(`Starting: forecast...`);
+            button.disabled = true;
+            button.textContent = 'Generating...';
+            
+            try {
+                const response = await fetch(`${API_URL}/forecast?hours=6`, { method: 'GET' });
+                const data = await response.json();
+
+                if (response.ok && data.status === 'success') {
+                    log(`Success: forecast finished.`, 'success');
+                    log(JSON.stringify(data.forecast, null, 2));
+                    // Update the status card
+                    fetchLatestStatus();
+                    // NEW: Plot this future data
+                    plotFutureData(data.forecast, data.start_time);
+                } else {
+                    log(`Error: ${data.message || 'Unknown error'}`, 'error');
+                }
+            } catch (error) {
+                log(`Failed to fetch: ${error.message}`, 'error');
+            }
+            
+            button.disabled = false;
+            button.innerHTML = '<svg class="h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" /></svg> Generate 6h Forecast';
+        }
+        
+        /**
+         * NEW: Helper function to plot future data on the chart
+         */
+        function plotFutureData(forecastData, startTimeISO) {
+            log('Plotting future forecast...');
+            
+            // Clear any active button styles
+            const buttons = document.querySelectorAll('#chart-buttons button');
+            buttons.forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-500');
+                btn.classList.add('bg-gray-850', 'hover:bg-gray-700');
+            });
+            chartTitle.textContent = 'Future Forecast (Next 6 Hours)';
+            
+            const startTime = new Date(startTimeISO);
+            let timestamps = [];
+            let forecast_temp = [];
+            let forecast_hum = [];
+
+            for (let i = 0; i < forecastData.length; i++) {
+                // Add (i+1) hours to the start time
+                let forecastTime = new Date(startTime.getTime());
+                forecastTime.setHours(forecastTime.getHours() + i + 1);
+                timestamps.push(forecastTime.getTime());
+                
+                forecast_temp.push(forecastData[i][0]);
+                forecast_hum.push(forecastData[i][1]);
+            }
+            
+            // Update chart datasets
+            dataChart.data.labels = timestamps;
+            dataChart.data.datasets[0].data = []; // Clear actual temp
+            dataChart.data.datasets[1].data = forecast_temp;
+            dataChart.data.datasets[2].data = []; // Clear actual hum
+            dataChart.data.datasets[3].data = forecast_hum;
+            dataChart.update();
+        }
+
+        /**
+         * Loads a static plot image into the <img> tag
+         */
+        function loadPlot(endpoint) {
+            log(`Loading plot: ${endpoint}...`);
+            const timestamp = new Date().getTime();
+            const plotUrl = `${API_URL}/${endpoint}?t=${timestamp}`;
+            
+            plotImage.src = plotUrl;
+            plotImage.classList.remove('hidden');
+            plotPlaceholder.classList.add('hidden');
+
+            plotImage.onerror = () => {
+                log(`Error: Could not load plot from ${endpoint}. Is the server running?`, 'error');
+                plotImage.classList.add('hidden');
+                plotPlaceholder.classList.remove('hidden');
+                plotPlaceholder.textContent = 'Error loading plot.';
+            };
+        }
+        
+        /**
+         * NEW: Helper to try notifying subscribers using a small list of possible endpoints.
+         * This is best-effort: it will attempt each endpoint until one returns success.
+         */
+        async function notifySubscribers(payload) {
+            const endpoints = [
+                '/notify_subscribers',
+                '/notify',
+                '/alert_subscribers',
+                '/send_alert',
+                '/send_email',
+                '/notify_email'
+            ];
+
+            for (const ep of endpoints) {
+                const url = `${API_URL}${ep}`;
+                try {
+                    log(`Attempting to notify subscribers via ${ep}...`);
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    // If server responds with JSON, parse it.
+                    let j = null;
+                    try { j = await res.json(); } catch(e){ /* ignore parse error */ }
+
+                    if (res.ok) {
+                        // If server indicates success explicitly, accept it.
+                        if (!j || j.status === 'success' || j.result === 'ok' || j.sent === true) {
+                            log(`Notification sent via ${ep}.`);
+                            return { ok: true, endpoint: ep, response: j };
+                        } else {
+                            // server responded but said something else
+                            log(`Server ${ep} responded: ${JSON.stringify(j)}. Treating as success if HTTP OK.`);
+                            return { ok: true, endpoint: ep, response: j };
+                        }
+                    } else {
+                        log(`Endpoint ${ep} returned HTTP ${res.status}: ${j ? JSON.stringify(j) : 'no-json'}`, 'error');
+                    }
+                } catch (err) {
+                    log(`Failed to call ${ep}: ${err.message}`, 'error');
+                }
+            }
+            // None succeeded
+            log('All notify endpoints failed. Ensure server exposes a notification endpoint that sends emails to subscribers.', 'error');
+            return { ok: false };
+        }
+
+        /**
+         * NEW: Handles subscribing an email address (improved)
+         */
+        async function subscribeEmail() {
+            const emailInput = document.getElementById('email-input');
+            const statusText = document.getElementById('subscribe-status');
+            const email = emailInput.value;
+
+            // Basic email validation
+            if (!email || !email.includes('@')) {
+                statusText.textContent = "Please enter a valid email.";
+                statusText.style.color = "#f87171"; // red-400
+                return;
+            }
+
+            log(`Subscribing ${email}...`);
+            statusText.textContent = "Subscribing...";
+            statusText.style.color = "#9ca3af"; // gray-400
+
+            try {
+                const response = await fetch(`${API_URL}/subscribe`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ email: email }),
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.status === 'success') {
+                    log(`Successfully subscribed ${email}`, 'success');
+                    statusText.textContent = "Success! You are subscribed.";
+                    statusText.style.color = "#4ade80"; // green-400
+                    emailInput.value = "";
+
+                    // Try to fetch subscriber list/count to confirm server saved it
+                    try {
+                        const r = await fetch(`${API_URL}/subscribers`);
+                        if (r.ok) {
+                            const list = await r.json();
+                            // If server returns an array
+                            if (Array.isArray(list)) {
+                                statusText.textContent = `Subscribed — ${list.length} subscribers total.`;
+                                log(`Subscriber list retrieved: ${list.length} items.`);
+                            } else if (list.count !== undefined) {
+                                statusText.textContent = `Subscribed — ${list.count} subscribers total.`;
+                                log(`Subscriber count retrieved: ${list.count}.`);
+                            } else {
+                                log('Fetched /subscribers but response shape is unexpected: ' + JSON.stringify(list));
+                            }
+                        } else {
+                            log('/subscribers returned ' + r.status + '; server may not expose a list endpoint.', 'error');
+                        }
+                    } catch (err) {
+                        log(`Could not fetch /subscribers: ${err.message}`, 'error');
+                    }
+
+                } else {
+                    throw new Error(data.message || 'Failed to subscribe');
+                }
+            } catch (error) {
+                log(error.message, 'error');
+                statusText.textContent = error.message;
+                statusText.style.color = "#f87171"; // red-400
+            }
+        }
+
+        /**
+         * Normalizes many possible anomaly representations to a boolean.
+         * Reused so both updateAnomalyCard and notification logic are consistent.
+         */
+        function normalizeAnomalyValue(v) {
+            if (v === true || v === 1) return true;
+            if (v === false || v === 0) return false;
+            if (typeof v === 'string') {
+                const s = v.trim().toLowerCase();
+                if (s === 'true' || s === '1' || s === 'yes' || s === 'y') return true;
+                if (s === 'false' || s === '0' || s === 'no' || s === 'n') return false;
+            }
+            if (v === null || v === undefined) return false;
+            return Boolean(v);
+        }
+
+        /**
+         * Fetches the latest sensor and forecast data to populate the status card
+         * (modified to trigger notifications when a NEW anomaly is observed)
+         */
+        async function fetchLatestStatus() {
+            try {
+                const response = await fetch(`${API_URL}/latest-status`);
+                if (!response.ok) throw new Error('Failed to fetch status');
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    // Update Live Sensor
+                    if (data.latest_sensor && data.latest_sensor.temp) {
+                        document.getElementById('live-temp').textContent = data.latest_sensor.temp.toFixed(1);
+                        document.getElementById('live-hum').textContent = data.latest_sensor.hum.toFixed(1);
+                        document.getElementById('live-time').textContent = `Last seen: ${new Date(data.latest_sensor.time).toLocaleString()}`;
+                        
+                        // --- read multiple possible names and normalize the value ---
+                        const sensor = data.latest_sensor;
+                        const rawAnom = sensor.is_anomaly ?? sensor.anomaly ?? sensor.isAnomaly ?? sensor.anomaly_flag ?? sensor.anom ?? sensor.anomalyFlag;
+                        const sensorTime = sensor.time ?? Date.now();
+                        const anomalyFlag = normalizeAnomalyValue(rawAnom);
+
+                        // update UI
+                        updateAnomalyCard(rawAnom, sensorTime);
+
+                        // notification logic: only notify when anomaly becomes true after being false,
+                        // or if last notification older than cooldown (handles persistent anomalies)
+                        const now = Date.now();
+                        if (anomalyFlag) {
+                            const shouldNotify = (!lastAnomalyState) || (now - lastNotifiedAt > NOTIFY_COOLDOWN_MS);
+                            if (shouldNotify) {
+                                lastNotifiedAt = now;
+                                // prepare payload with available info
+                                const payload = {
+                                    time: sensorTime,
+                                    temperature: sensor.temp ?? null,
+                                    humidity: sensor.hum ?? null,
+                                    raw: sensor
+                                };
+                                // best-effort: notify server (tries several endpoints)
+                                notifySubscribers(payload).then(result => {
+                                    if (result.ok) {
+                                        log('Subscribers notified successfully.');
+                                    } else {
+                                        log('Failed to notify subscribers (no endpoint succeeded).', 'error');
+                                    }
+                                });
+                            } else {
+                                log('Anomaly detected but notification cooldown active; skipping notify.');
+                            }
+                        }
+
+                        lastAnomalyState = anomalyFlag;
+
+                    } else {
+                        document.getElementById('live-time').textContent = 'No live sensor data found.';
+                    }
+
+                    // Update Last Forecast
+                    if (data.latest_forecast && data.latest_forecast.temp) {
+                        document.getElementById('forecast-temp').textContent = data.latest_forecast.temp.toFixed(1);
+                        document.getElementById('forecast-hum').textContent = data.latest_forecast.hum.toFixed(1);
+                        document.getElementById('forecast-time').textContent = `Generated: ${new Date(data.latest_forecast.time).toLocaleString()}`;
+                    } else {
+                        document.getElementById('forecast-time').textContent = 'No forecast generated yet.';
+                    }
+                }
+            } catch (error) {
+                console.error(error);
+                document.getElementById('live-time').textContent = 'Error connecting to server.';
+            }
+        }
+        
+        /**
+         * Updates the Anomaly Card based on live data
+         * - Normalizes many input types: true/false, 1/0, "true"/"false", "1"/"0", "yes"/"no"
+         * - Handles missing/invalid timestamps safely
+         */
+        function updateAnomalyCard(isAnomaly, time) {
+            // Normalize the incoming value to a boolean (reuse normalization)
+            const anomalyFlag = normalizeAnomalyValue(isAnomaly);
+
+            // Safely set time text
+            try {
+                const timeString = time ? `Last check: ${new Date(time).toLocaleString()}` : 'Last check: Unknown';
+                anomalyTime.textContent = timeString;
+            } catch (e) {
+                anomalyTime.textContent = 'Last check: Invalid time';
+            }
+
+            if (anomalyFlag) {
+                // Make red / anomaly
+                anomalyCard.classList.remove('bg-green-800');
+                anomalyCard.classList.add('bg-red-800');
+                anomalyIconNormal.classList.add('hidden');
+                anomalyIconAlert.classList.remove('hidden');
+                anomalyStatus.textContent = 'ANOMALY';
+                anomalyDetail.textContent = 'Unusual activity detected!';
+                anomalyDetail.classList.remove('text-green-200');
+                anomalyDetail.classList.add('text-red-200');
+            } else {
+                // Make green / normal
+                anomalyCard.classList.add('bg-green-800');
+                anomalyCard.classList.remove('bg-red-800');
+                anomalyIconNormal.classList.remove('hidden');
+                anomalyIconAlert.classList.add('hidden');
+                anomalyStatus.textContent = 'NORMAL';
+                anomalyDetail.textContent = 'System is running automatically.';
+                anomalyDetail.classList.add('text-green-200');
+                anomalyDetail.classList.remove('text-red-200');
+            }
+        }
+
+
+        /**
+         * Initializes the interactive chart
+         */
+        function initializeChart() {
+            const ctx = document.getElementById('dataExplorerChart').getContext('2d');
+            Chart.defaults.color = '#9ca3af'; // text-gray-400
+
+            dataChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Actual Temp',
+                            data: [],
+                            borderColor: 'rgb(239, 68, 68)', // red-500
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            borderWidth: 2,
+                            yAxisID: 'yTemp',
+                            tension: 0.1
+                        },
+                        // {
+                        //     label: 'Forecast Temp',
+                        //     data: [],
+                        //     borderColor: 'rgb(249, 115, 22)', // orange-500
+                        //     backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                        //     borderWidth: 2,
+                        //     borderDash: [5, 5],
+                        //     yAxisID: 'yTemp',
+                        //     tension: 0.1
+                        // },
+                        {
+                            label: 'Actual Hum',
+                            data: [],
+                            borderColor: 'rgb(59, 130, 246)', // blue-500
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 2,
+                            yAxisID: 'yHum',
+                            tension: 0.1
+                        }
+                        // {
+                        //     label: 'Forecast Hum',
+                        //     data: [],
+                        //     borderColor: 'rgb(22, 163, 74)', // green-600
+                        //     backgroundColor: 'rgba(22, 163, 74, 0.1)',
+                        //     borderWidth: 2,
+                        //     borderDash: [5, 5],
+                        //     yAxisID: 'yHum',
+                        //     tension: 0.1
+                        // }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                unit: 'hour',
+                                displayFormats: {
+                                    hour: 'MMM d, HH:mm'
+                                }
+                            },
+                            ticks: { color: '#d1d5db' },
+                            grid: { color: '#374151' }
+                        },
+                        yTemp: {
+                            type: 'linear',
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Temperature (°C)',
+                                color: '#d1d5db'
+                            },
+                            ticks: { color: '#d1d5db' },
+                            grid: { color: '#374151' }
+                        },
+                        yHum: {
+                            type: 'linear',
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Humidity (%)',
+                                color: '#d1d5db'
+                            },
+                            ticks: { color: '#d1d5db' },
+                            grid: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#d1d5db' }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    }
+                }
+            });
+        }
+
+        /**
+         * Fetches data and updates the interactive chart
+         */
+        async function updateChart(button, timeRange) {
+            // Update button styles
+            const buttons = document.querySelectorAll('#chart-buttons button');
+            buttons.forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-500');
+                btn.classList.add('bg-gray-850', 'hover:bg-gray-700');
+            });
+            button.classList.add('bg-indigo-600', 'hover:bg-indigo-500');
+            button.classList.remove('bg-gray-850', 'hover:bg-gray-700');
+            chartTitle.textContent = 'Live Data Explorer';
+
+
+            log(`Updating chart for range: ${timeRange}...`);
+            try {
+                const response = await fetch(`${API_URL}/get_chart_data?range=${timeRange}`);
+                if (!response.ok) throw new Error('Failed to fetch chart data');
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    // Update chart datasets
+                    dataChart.data.labels = data.timestamps;
+                    dataChart.data.datasets[0].data = data.actual_temp;
+                    dataChart.data.datasets[1].data = data.forecast_temp;
+                    dataChart.data.datasets[2].data = data.actual_hum;
+                    dataChart.data.datasets[3].data = data.forecast_hum;
+                    dataChart.update();
+                    log('Chart updated.', 'success');
+                } else {
+                    log(`Error: ${data.message}`, 'error');
+                }
+            } catch (error) {
+                log(`Failed to fetch chart data: ${error.message}`, 'error');
+            }
+        }
+
+
+        // --- On Page Load ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeChart(); // Create the empty chart
+            updateChart(document.querySelector('#chart-buttons button'), '-1h'); // Load first hour
+            fetchLatestStatus(); // Get live status cards
+            setInterval(fetchLatestStatus, 10000); // Auto-refresh status cards
+        });
+
+    </script>
+</body>
+</html>
